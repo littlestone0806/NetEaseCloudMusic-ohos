@@ -67,6 +67,34 @@ struct WebComponent {
   @State currentMenuType: MenuType = MenuType.IMAGE; // 当前菜单类型
   uiContext: UIContext = this.getUIContext();
   @State isPageLoading: boolean = true;
+  private pageShown: boolean = false;
+  private themeTimer: number = -1;
+
+  onPageShow(): void {
+    this.pageShown = true;
+    this.startThemePolling();
+  }
+
+  onPageHide(): void {
+    this.pageShown = false;
+    this.stopThemePolling();
+  }
+
+  private startThemePolling(): void {
+    if (!this.pageShown || this.hideFlage !== Visibility.Visible || this.themeTimer !== -1) {
+      return;
+    }
+    this.themeTimer = setInterval(() => {
+      this.detectBgColorAndSwitchMode();
+    }, 300);
+  }
+
+  private stopThemePolling(): void {
+    if (this.themeTimer !== -1) {
+      clearInterval(this.themeTimer);
+      this.themeTimer = -1;
+    }
+  }
 
   onBackPress() {
     // 当前页面是否可前进或者后退给定的step步(-1),正数代表前进，负数代表后退
@@ -95,6 +123,8 @@ struct WebComponent {
     })
   }
   aboutToDisappear(): void {
+    this.pageShown = false;
+    this.stopThemePolling();
     //关闭下载监听事件
     EmitterUtil.off<number>('affffa', () => {
     })
@@ -230,10 +260,8 @@ struct WebComponent {
         if(deviceInfo.deviceType === '2in1')this.injectCustomJS();
         // 注入 AVSession 音乐监听器
         this.musicBridge.injectMusicMonitor();
-        setInterval(() => {
-          this.detectBgColorAndSwitchMode();
-        }, 300);
         this.hideFlage = Visibility.Visible;
+        this.startThemePolling();
         this.isPageLoading = false;
       })
       // 应用监听渲染子进程异常退出回调，并进行异常处理。
